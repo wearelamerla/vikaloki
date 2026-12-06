@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b0521f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vikaloki">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Vikaloki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical field tool, calm and quick to use with cold hands on a ladder.
+   IDEA: every entry is an equipment nameplate (tyyppikilpi) — riveted aluminium tag, stamped codes.
+   PICTURE: the search bar and the stack of plates are the picture; error codes stamped large.
+   COLOUR and TYPE: white, graphite ink, copper-pipe accent; Barlow Condensed for plates and codes, Barlow for text.
+   LAYOUT: one column up to 860px — search on top, results below, entry form and detail in a sheet. */
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#15181c;--mute:#5d646d;--plate:#eef0f2;--edge:#d3d7dc;--cu:#b0521f;--cuInk:#fff;--ok:#1f7a4a;--open:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#111316;--ink:#e9ebee;--mute:#9aa2ac;--plate:#1c2025;--edge:#2d333a;--cu:#e0814c;--cuInk:#1a0d05;--ok:#5cc58e;--open:#f08a80}}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--edge);background:var(--plate);padding:0 16px;font-weight:600}
+button.pri{background:var(--cu);color:var(--cuInk);border-color:var(--cu)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,14px)}
+input[type=file][hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:22px 0 10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{font-size:40px;letter-spacing:.2px}
+header h1 small{display:block;font-family:Barlow;font-size:14px;font-weight:500;color:var(--mute);letter-spacing:0;margin-top:4px}
+.search{position:relative;margin-top:18px}
+.search input{width:100%;font-size:19px;min-height:58px;padding:0 18px 0 50px;border:2px solid var(--ink);border-radius:14px;background:var(--bg)}
+.search svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:22px;height:22px;stroke:var(--mute)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chip{flex:none;min-height:38px;border-radius:99px;padding:0 14px;font-weight:500;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.status{font-size:14px;color:var(--mute);min-height:22px;margin:6px 0}
+</style>
+<header class="wrap">
+  <div class="top">
+    <h1>Vikaloki<small>Laitteet, vikakoodit, syyt ja korjaukset</small></h1>
+    <button class="pri" id="newBtn">+ Uusi merkintä</button>
+  </div>
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+    <input id="q" type="search" placeholder="Vikakoodi, malli, oire…  esim. E6, RAS-25, jäätyminen" autocomplete="off" aria-label="Hae vikalokista">
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="status" id="status" aria-live="polite">Avataan lokia…</div>
+</header>
+
+<style>
+#list{display:grid;gap:14px;padding-bottom:30px}
+.card{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;text-align:left;width:100%;padding:16px 18px 16px 26px;background:var(--plate);border:1px solid var(--edge);border-radius:12px;font-weight:400;min-height:0}
+.card::before,.card::after{content:"";position:absolute;left:9px;width:7px;height:7px;border-radius:50%;background:var(--edge);box-shadow:inset 0 1px 1px rgba(0,0,0,.25)}
+.card::before{top:12px}.card::after{bottom:12px}
+.codes{display:flex;flex-wrap:wrap;gap:6px}
+.code{font-family:"Barlow Condensed";font-weight:700;font-size:20px;line-height:1;padding:5px 9px 4px;border:2px solid var(--ink);border-radius:6px;letter-spacing:.5px;white-space:nowrap}
+.code.hit{background:var(--cu);border-color:var(--cu);color:var(--cuInk)}
+.unit{font-family:"Barlow Condensed";font-size:21px;font-weight:600;margin-top:8px}
+.unit span{color:var(--mute);font-weight:500}
+.line{font-size:15px;margin-top:2px}.line b{font-weight:600}
+.meta{font-size:13px;color:var(--mute);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+.tag{font-weight:600}.tag.open{color:var(--open)}.tag.fixed{color:var(--ok)}
+.thumb{width:76px;height:76px;border-radius:8px;object-fit:cover;background:var(--edge);grid-row:1/span 3;grid-column:2}
+.empty{border:2px dashed var(--edge);border-radius:14px;padding:30px 22px;text-align:center;color:var(--mute)}
+.empty h2{color:var(--ink);font-size:26px;margin-bottom:8px}
+@media(max-width:520px){.thumb{width:58px;height:58px}}
+</style>
+<main class="wrap"><div id="list"></div></main>
+
+<style>
+footer{border-top:1px solid var(--edge);margin-top:10px}
+footer .wrap{padding-block:18px 40px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.sheet{position:fixed;inset:0;background:rgba(10,12,14,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:min(760px,100%);max-height:94vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px max(4vw,16px) 28px}
+@media(min-width:800px){.sheet{align-items:center}.panel{border-radius:18px}}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;position:sticky;top:-20px;background:var(--bg);padding:8px 0;z-index:1}
+.ph h2{font-size:30px}
+fieldset{border:0;padding:0;margin:0 0 20px}
+legend{font-family:"Barlow Condensed";font-weight:600;font-size:20px;color:var(--cu);margin-bottom:8px;padding:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+label input,label textarea,label select{display:block;width:100%;margin-top:4px;font-size:16px;min-height:46px;padding:10px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--plate);font-weight:400}
+textarea{min-height:84px;resize:vertical}
+@media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}}
+.photos{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.ph-item{width:120px}
+.ph-item img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;background:var(--edge)}
+.ph-item select{width:100%;min-height:36px;font-size:13px;margin-top:4px;border-radius:8px;border:1px solid var(--edge);background:var(--plate)}
+.ph-item button{min-height:32px;font-size:13px;width:100%;margin-top:4px;padding:0}
+.addph{display:inline-flex;align-items:center;justify-content:center;min-height:120px;width:120px;border:2px dashed var(--edge);border-radius:10px;font-weight:600;cursor:pointer;text-align:center;padding:8px;color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.kw{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--cu);background:var(--plate);border-radius:0 8px 8px 0;font-size:14px;color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.d-sec{margin:0 0 16px}.d-sec h3{font-size:18px;color:var(--cu);margin-bottom:2px}
+.d-sec p{margin:0;white-space:pre-wrap}
+.gallery{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-bottom:16px}
+.gallery figure{margin:0;flex:none;scroll-snap-align:start}
+.gallery img{height:200px;max-width:80vw;border-radius:10px;display:block;cursor:zoom-in;background:var(--edge)}
+.gallery figcaption{font-size:13px;color:var(--mute)}
+.specs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 16px;background:var(--plate);border:1px solid var(--edge);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+.specs div{font-size:13px;color:var(--mute)}.specs b{display:block;font-family:"Barlow Condensed";font-size:19px;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.sim button{width:100%;text-align:left;margin-top:6px;font-weight:400;padding:8px 12px}
+.zoom{position:fixed;inset:0;background:#000;display:none;z-index:20;align-items:center;justify-content:center}
+.zoom.on{display:flex}.zoom img{max-width:100%;max-height:100%;object-fit:contain}
+.zoom button{position:absolute;top:12px;right:12px}
+.confirm{background:var(--plate);border:1px solid var(--open);border-radius:10px;padding:12px;margin-top:10px}
+</style>
+<footer><div class="wrap">
+  <span id="count">0 merkintää</span>
+  <button id="expBtn">Vie varmuuskopio</button>
+  <label class="chip" style="display:inline-flex;align-items:center;border:1px solid var(--edge);background:var(--plate);font-weight:600;color:var(--ink);cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px">Tuo varmuuskopio<input type="file" id="impIn" accept=".json,application/json" hidden></label>
+  <span id="copyMsg" aria-live="polite" style="flex-basis:100%"></span>
+  <span style="flex-basis:100%">Kaikki tallentuu vain tähän laitteeseen. Vie varmuuskopio aina välillä (kuvat mukana) ja säilytä se Tiedostoissa, iCloudissa tai Drivessa.</span>
+</div></footer>
+
+<div class="sheet" id="formSheet" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+ <form class="panel" id="form" novalidate>
+  <div class="ph"><h2 id="formTitle">Uusi merkintä</h2><div class="row"><button type="button" id="cancelBtn">Peruuta</button><button class="pri" type="submit" id="saveBtn">Tallenna</button></div></div>
+
+  <fieldset><legend>Kuvat · tyyppikilvet</legend>
+   <div class="photos" id="photoBox"></div>
+   <p class="hint" id="photoHint">Kuvaa sisä- ja ulkoyksikön tyyppikilvet sekä muu hyödyllinen (näyttö, johdotus, rikkinäinen osa).</p>
+  </fieldset>
+
+  <fieldset><legend>Laite</legend><div class="grid">
+   <label>Merkki<input name="brand" list="brands" placeholder="Toshiba, Mitsubishi, Daikin…"></label>
+   <label>Sarjan nimi (valinnainen)<input name="series" list="seriesList" placeholder="Polar, Premium+…"></label>
+   <label>Sisäyksikön malli<input name="modelIn" autocapitalize="characters" placeholder="RAS-25PKVPG-ND"></label>
+   <label>Ulkoyksikön malli<input name="modelOut" autocapitalize="characters"></label>
+   <label>Sarjanumero(t)<input name="serial" autocapitalize="characters"></label>
+   <label>Kylmäaine / täytösmäärä<input name="refrigerant" placeholder="R32 1.1 kg"></label>
+   <label>Tyyppi<select name="unitType"><option value="">—</option><option>Ilmalämpöpumppu</option><option>Ilma-vesilämpöpumppu</option><option>Maalämpöpumppu</option><option>Poistoilmalämpöpumppu</option><option>Ilmanvaihtokone (LTO)</option><option>Split-ilmastointilaite</option><option>Muu</option></select></label>
+  </div></fieldset>
+
+  <fieldset><legend>Vika</legend><p class="hint kw">Vinkki: käytä selkeitä hakusanoja, joilla etsisit myöhemmin: osa (puhallinmoottori, EEV, piirikortti), mitä tapahtuu (ääni, jäätyminen, laukeaa) ja samoja sanoja joka kerta.</p><div class="grid">
+   <label class="full">Vikakoodit<input name="codes" autocapitalize="characters" placeholder="E6, U4 — erota pilkuilla"></label>
+   <label class="full">Oireet / kuvaus<textarea name="symptoms" placeholder="Mitä ilmoitettiin ja mitä havaitsit"></textarea></label>
+   <label class="full">Mittaukset<textarea name="measure" placeholder="Paineet, lämpötilat, resistanssit, jännitteet, virrat…"></textarea></label>
+  </div></fieldset>
+
+  <fieldset><legend>Diagnoosi ja korjaus</legend><p class="hint kw">Vinkki: nimeä osa ja toimenpide (esim. ”vaihdettu ulkoyksikön puhallinmoottori”, ”puhdistettu kondenssiveden poisto”) ja lisää osanumerot, niin korjaus löytyy helposti seuraavalla kerralla.</p><div class="grid">
+   <label class="full">Vian syy<textarea name="cause"></textarea></label>
+   <label class="full">Korjaus / mikä auttoi<textarea name="fix"></textarea></label>
+   <label class="full">Käytetyt osat / osanumerot<input name="parts"></label>
+  </div></fieldset>
+
+  <fieldset><legend>Muut</legend><div class="grid">
+   <label>Päivämäärä<input name="date" type="date"></label>
+   <label class="full">Lisätiedot<textarea name="notes" placeholder="Vinkkejä seuraavaan kertaan, muuta hyödyllistä…"></textarea></label>
+  </div></fieldset>
+  <p class="hint" id="formMsg" aria-live="polite"></p>
+ </form>
+</div>
+<datalist id="brands"></datalist><datalist id="seriesList"></datalist>
+
+<div class="sheet" id="detailSheet" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+ <div class="panel" id="detail"></div>
+</div>
+<div class="zoom" id="zoom"><img alt=""><button id="zoomClose">Sulje</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').toLowerCase().replace(/[\s\-_./]/g,'');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return `${+d}.${+m}.${y}`};
+const LABELS=['Sisäyksikön kilpi','Ulkoyksikön kilpi','Näyttö / vikakoodi','Muu'];
+const OLD={'Indoor plate':'Sisäyksikön kilpi','Outdoor plate':'Ulkoyksikön kilpi','Display / error':'Näyttö / vikakoodi','Other':'Muu','Air-to-air heat pump':'Ilmalämpöpumppu','Air-to-water heat pump':'Ilma-vesilämpöpumppu','Ground source heat pump':'Maalämpöpumppu','Exhaust air heat pump':'Poistoilmalämpöpumppu','Ventilation unit (LTO)':'Ilmanvaihtokone (LTO)','Split AC':'Split-ilmastointilaite'};
+const fiData=e=>({...e,unitType:OLD[e.unitType]||e.unitType||'',photos:(e.photos||[]).map(p=>({...p,label:OLD[p.label]||p.label}))});
+
+let curId=null,entries=[],filter='all',editing=null,photos=[],newUploads=[],blobs=new Map();
+
+/* ---------- search ---------- */
+function score(e,tokens){
+  let s=0;const codes=(e.codes||[]).map(norm),models=norm([e.modelIn,e.modelOut,e.serial].join(' '));
+  const text=norm([e.brand,e.unitType,e.symptoms,e.cause,e.fix,e.parts,e.notes,e.series,e.measure,e.refrigerant].join(' '));
+  for(const t of tokens){
+    if(codes.includes(t))s+=100;
+    else if(codes.some(c=>c.includes(t)))s+=50;
+    else if(models.includes(t))s+=40;
+    else if(text.includes(t))s+=10;
+    else return 0;
+  }
+  return s;
+}
+function visible(){
+  const raw=$('#q').value.trim(),tokens=raw.split(/[\s,]+/).map(norm).filter(Boolean);
+  let list=entries.filter(e=>filter==='all'||e.brand===filter);
+  if(!tokens.length)return{list:[...list].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created),tokens};
+  list=list.map(e=>({e,s:score(e,tokens)})).filter(x=>x.s).sort((a,b)=>b.s-a.s||(b.e.date||'').localeCompare(a.e.date||'')).map(x=>x.e);
+  return{list,tokens};
+}
+function thumbOf(e){const p=(e.photos||[])[0];return p?purl(p.id):''}
+function render(){
+  const{list,tokens}=visible();
+  const brands=[...new Set(entries.map(e=>e.brand).filter(Boolean))].sort();
+  $('#brands').innerHTML=brands.map(b=>`<option value="${esc(b)}">`).join('');
+  $('#seriesList').innerHTML=[...new Set(entries.map(e=>e.series).filter(Boolean))].sort().map(b=>`<option value="${esc(b)}">`).join('');
+  const chips=[['all','Kaikki'],...brands.map(b=>[b,b])];
+  $('#chips').innerHTML=chips.map(([v,l])=>`<button class="chip" data-f="${esc(v)}" aria-pressed="${filter===v}">${esc(l)}</button>`).join('');
+  $('#count').textContent=entries.length+(entries.length===1?' merkintä':' merkintää');
+  if(!entries.length){$('#list').innerHTML=`<div class="empty"><h2>Loki on tyhjä</h2>Jokainen tähän kirjattu vika on haettavissa. Kun seuraavan kerran vastaan tulee E6 tai outo ääni, kirjoita se hakukenttään ja näet, mikä auttoi viimeksi.<br><br><button class="pri" data-new>+ Lisää ensimmäinen vika</button></div>`;return}
+  if(!list.length){$('#list').innerHTML=`<div class="empty"><h2>Ei osumia</h2>Lokista ei vielä löydy hakua ”${esc($('#q').value)}”.</div>`;return}
+  $('#list').innerHTML=list.map(e=>{
+    const codes=(e.codes||[]).map(c=>`<span class="code${tokens.includes(norm(c))?' hit':''}">${esc(c)}</span>`).join('');
+    const model=[e.modelIn,e.modelOut].filter(Boolean).join(' / ');
+    const th=thumbOf(e);
+    return `<button class="card" data-id="${esc(e.id)}">
+      <div>${codes?`<div class="codes">${codes}</div>`:''}
+      <div class="unit">${esc([e.brand||'Tuntematon merkki',e.series].filter(Boolean).join(' '))} ${model?`<span>${esc(model)}</span>`:''}</div>
+      ${e.symptoms?`<div class="line">${esc(cut(e.symptoms,110))}</div>`:''}
+      ${e.fix?`<div class="line"><b>Korjaus:</b> ${esc(cut(e.fix,120))}</div>`:e.cause?`<div class="line"><b>Syy:</b> ${esc(cut(e.cause,120))}</div>`:''}
+      <div class="meta"><span>${esc(fmtDate(e.date))}</span></div></div>
+      ${th?`<img class="thumb" src="${th}" alt="" loading="lazy">`:''}
+    </button>`}).join('');
+}
+const cut=(s,n)=>s.length>n?s.slice(0,n).trim()+'…':s;
+
+/* ---------- detail ---------- */
+function openDetail(id){
+  const e=entries.find(x=>x.id===id);if(!e)return;curId=id;
+  const sec=(t,v)=>v?`<div class="d-sec"><h3>${t}</h3><p>${esc(v)}</p></div>`:'';
+  const spec=(t,v)=>v?`<div>${t}<b>${esc(v)}</b></div>`:'';
+  const sim=entries.filter(x=>x.id!==e.id&&(
+    (x.codes||[]).some(c=>(e.codes||[]).map(norm).includes(norm(c)))||
+    (e.modelIn&&norm(x.modelIn)===norm(e.modelIn))||(e.modelOut&&norm(x.modelOut)===norm(e.modelOut)))).slice(0,6);
+  $('#detail').innerHTML=`
+   <div class="ph"><h2 id="dTitle">${esc([e.brand||'Laite',e.series].filter(Boolean).join(' '))}</h2><div class="row"><button data-edit="${esc(e.id)}">Muokkaa</button><button data-close>Sulje</button></div></div>
+   ${(e.codes||[]).length?`<div class="codes" style="margin-bottom:14px">${e.codes.map(c=>`<span class="code">${esc(c)}</span>`).join('')}</div>`:''}
+   ${(e.photos||[]).length?`<div class="gallery">${e.photos.map(p=>`<figure><img src="${purl(p.id)}" alt="${esc(p.label)}" data-zoom><figcaption>${esc(p.label)}</figcaption></figure>`).join('')}</div>`:''}
+   <div class="specs">${spec('Sisäyksikkö',e.modelIn)}${spec('Ulkoyksikkö',e.modelOut)}${spec('Sarjanumero',e.serial)}${spec('Tyyppi',e.unitType)}${spec('Kylmäaine',e.refrigerant)}${spec('Päivämäärä',fmtDate(e.date))}</div>
+   ${sec('Oireet / kuvaus',e.symptoms)}${sec('Mittaukset',e.measure)}${sec('Vian syy',e.cause)}${sec('Korjaus / mikä auttoi',e.fix)}${sec('Käytetyt osat',e.parts)}${sec('Lisätiedot',e.notes)}
+   ${sim.length?`<div class="d-sec sim"><h3>Sama koodi tai sama laite</h3>${sim.map(x=>`<button data-open="${esc(x.id)}">${esc((x.codes||[]).join(', ')||'—')} · ${esc(x.brand||'')} ${esc(x.modelIn||x.modelOut||'')} · ${esc(fmtDate(x.date))}<br><small>${esc(cut(x.fix||x.cause||x.symptoms||'',90))}</small></button>`).join('')}</div>`:''}
+   <div id="delZone"><button data-del="${esc(e.id)}" style="color:var(--open)">Poista merkintä</button></div>`;
+  $('#detailSheet').classList.add('on');$('#detail').scrollTop=0;
+}
+function closeDetail(){$('#detailSheet').classList.remove('on')}
+
+/* ---------- form ---------- */
+function openForm(e){
+  editing=e||null;newUploads=[];photos=e?(e.photos||[]).map(p=>({...p})):[];
+  const f=$('#form');f.reset();
+  $('#formTitle').textContent=e?'Muokkaa merkintää':'Uusi merkintä';$('#formMsg').textContent='';
+  const v=e||{date:today()};
+  for(const k of['brand','unitType','modelIn','modelOut','serial','refrigerant','symptoms','cause','fix','parts','date','notes','series','measure'])f.elements[k].value=v[k]||'';
+  f.elements.codes.value=(v.codes||[]).join(', ');
+  drawPhotos();closeDetail();$('#formSheet').classList.add('on');f.scrollTop=0;
+}
+function drawPhotos(){
+  const can=true;
+  $('#photoBox').innerHTML=photos.map((p,i)=>`<div class="ph-item"><img src="${purl(p.id)}" alt=""><select data-lbl="${i}" aria-label="Kuvan tyyppi">${LABELS.map(l=>`<option${l===p.label?' selected':''}>${l}</option>`).join('')}</select><button type="button" data-rm="${i}">Poista</button></div>`).join('')
+   +(can?`<label class="addph">+ Lisää kuva<input type="file" accept="image/*" multiple id="fileIn" hidden></label>`:'');
+  $('#photoHint').textContent=can?'Kuvaa sisä- ja ulkoyksikön tyyppikilvet sekä muu hyödyllinen (näyttö, johdotus, rikkinäinen osa).':'Kuvia voi lisätä vain sivun omistaja kirjautuneena.';
+}
+async function shrink(file){
+  try{
+    const bmp=await createImageBitmap(file);const m=1800,r=Math.min(1,m/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*r);c.height=Math.round(bmp.height*r);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(res=>c.toBlob(b=>res(b||file),'image/jpeg',.84));
+  }catch{return file}
+}
+async function addFiles(files){
+  for(const file of files){
+    const has=l=>photos.some(p=>p.label===l);
+    const label=!has(LABELS[0])?LABELS[0]:!has(LABELS[1])?LABELS[1]:LABELS[3];
+    $('#formMsg').textContent='Ladataan kuvaa…';
+    try{
+      const blob=await shrink(file);const a=await assets.upload(blob);
+      blobs.set(a.id,blob);newUploads.push(a.id);
+      photos.push({id:a.id,label});drawPhotos();$('#formMsg').textContent='';
+    }catch(err){$('#formMsg').textContent='Kuvan lataus epäonnistui: '+(err&&err.message||'yritä uudelleen')}
+  }
+}
+async function save(ev){
+  ev.preventDefault();
+  const f=$('#form'),g=k=>f.elements[k].value.trim();
+  const data={brand:g('brand'),unitType:g('unitType'),modelIn:g('modelIn').toUpperCase(),modelOut:g('modelOut').toUpperCase(),serial:g('serial'),refrigerant:g('refrigerant'),
+    codes:[...new Set(g('codes').split(/[,;]+/).map(s=>s.trim().toUpperCase()).filter(Boolean))],
+    symptoms:g('symptoms'),cause:g('cause'),fix:g('fix'),parts:g('parts'),date:g('date')||today(),series:g('series'),measure:g('measure'),notes:g('notes'),
+    photos:photos.map(p=>({id:p.id,label:p.label})),created:editing?editing.created:Date.now(),updated:Date.now()};
+  if(!data.codes.length&&!data.symptoms&&!data.modelIn&&!data.modelOut&&!data.cause){$('#formMsg').textContent='Lisää ainakin vikakoodi, oire, malli tai syy.';return}
+  $('#saveBtn').disabled=true;$('#formMsg').textContent='Tallennetaan…';
+  try{
+    await putEntry({...data,id:editing?editing.id:uid()});
+    if(editing)for(const old of editing.photos||[])if(!photos.some(p=>p.id===old.id))assets.delete(old.id).catch(()=>{});
+    newUploads=[];editing=null;$('#formSheet').classList.remove('on');
+  }catch(err){$('#formMsg').textContent='Tallennus epäonnistui — puhelimen tallennustila voi olla täynnä. ('+(err&&err.name||'virhe')+')'}
+  $('#saveBtn').disabled=false;
+}
+function cancelForm(){
+  if(assets)for(const id of newUploads)assets.delete(id).catch(()=>{});
+  newUploads=[];$('#formSheet').classList.remove('on');
+}
+
+/* ---------- events ---------- */
+$('#q').addEventListener('input',render);
+$('#newBtn').addEventListener('click',()=>openForm());
+$('#chips').addEventListener('click',ev=>{const b=ev.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}});
+$('#list').addEventListener('click',ev=>{const c=ev.target.closest('[data-id]');if(c)openDetail(c.dataset.id);if(ev.target.closest('[data-new]'))openForm()});
+$('#detail').addEventListener('click',async ev=>{
+  const t=ev.target;
+  if(t.closest('[data-close]'))closeDetail();
+  else if(t.closest('[data-edit]'))openForm(entries.find(x=>x.id===t.closest('[data-edit]').dataset.edit));
+  else if(t.closest('[data-open]'))openDetail(t.closest('[data-open]').dataset.open);
+  else if(t.matches('[data-zoom]')){$('#zoom img').src=t.src;$('#zoom').classList.add('on')}
+  else if(t.closest('[data-del]')){const id=t.closest('[data-del]').dataset.del;$('#delZone').innerHTML=`<div class="confirm">Poistetaanko tämä merkintä ja sen kuvat pysyvästi?<div class="row" style="margin-top:8px"><button data-delyes="${esc(id)}" class="pri" style="background:var(--open);border-color:var(--open)">Poista</button><button data-delno>Säilytä</button></div></div>`}
+  else if(t.closest('[data-delno]'))openDetail(curId);
+  else if(t.closest('[data-delyes]')){const id=t.closest('[data-delyes]').dataset.delyes,e=entries.find(x=>x.id===id);
+    try{await delEntry(id);if(assets)for(const p of e?.photos||[])assets.delete(p.id).catch(()=>{});closeDetail()}catch{$('#delZone').textContent='Poisto epäonnistui — yritä uudelleen.'}}
+});
+$('#detailSheet').addEventListener('click',ev=>{if(ev.target.id==='detailSheet')closeDetail()});
+$('#zoom').addEventListener('click',()=>$('#zoom').classList.remove('on'));
+$('#cancelBtn').addEventListener('click',cancelForm);
+$('#form').addEventListener('submit',save);
+$('#photoBox').addEventListener('change',ev=>{
+  if(ev.target.id==='fileIn'){addFiles([...ev.target.files]);ev.target.value=''}
+  else if(ev.target.dataset.lbl!=null)photos[+ev.target.dataset.lbl].label=ev.target.value;
+});
+$('#photoBox').addEventListener('click',ev=>{const b=ev.target.closest('[data-rm]');if(b){const[p]=photos.splice(+b.dataset.rm,1);if(newUploads.includes(p.id)){assets.delete(p.id).catch(()=>{});newUploads=newUploads.filter(x=>x!==p.id)}drawPhotos()}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){if($('#zoom').classList.contains('on'))$('#zoom').classList.remove('on');else if($('#detailSheet').classList.contains('on'))closeDetail()}});
+/* ---------- storage (IndexedDB, on this device) ---------- */
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const urls=new Map();
+const purl=id=>urls.get(id)||'';
+let idb;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('faultlog',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('faults',{keyPath:'id'});d.createObjectStore('photos')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function tx(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode),s=t.objectStore(store);let out;const q=fn(s);if(q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>res(out);t.onerror=t.onabort=()=>rej(t.error)})}
+async function loadAll(){
+  entries=(await tx('faults','readonly',s=>s.getAll())||[]).map(fiData);
+  const keys=await tx('photos','readonly',s=>s.getAllKeys())||[];
+  for(const k of keys)if(!urls.has(k)){const b=await tx('photos','readonly',s=>s.get(k));if(b)urls.set(k,URL.createObjectURL(b))}
+  render();
+}
+async function putEntry(e){await tx('faults','readwrite',s=>s.put(e));const i=entries.findIndex(x=>x.id===e.id);if(i>=0)entries[i]=e;else entries.push(e);render()}
+async function delEntry(id){await tx('faults','readwrite',s=>s.delete(id));entries=entries.filter(x=>x.id!==id);render()}
+const assets={
+  async upload(blob){const id=uid();await tx('photos','readwrite',s=>s.put(blob,id));urls.set(id,URL.createObjectURL(blob));return{id}},
+  async delete(id){await tx('photos','readwrite',s=>s.delete(id));const u=urls.get(id);if(u)URL.revokeObjectURL(u);urls.delete(id)}
+};
+const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+$('#expBtn').addEventListener('click',async()=>{
+  $('#copyMsg').textContent='Valmistellaan varmuuskopiota…';
+  try{
+    const photos={};
+    for(const e of entries)for(const p of e.photos||[]){const b=await tx('photos','readonly',s=>s.get(p.id));if(b)photos[p.id]=await toDataURL(b)}
+    const file=new File([JSON.stringify({app:'faultlog',version:1,exported:new Date().toISOString(),entries,photos})],`vikaloki-varmuuskopio-${today()}.json`,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Vikalokin varmuuskopio'});$('#copyMsg').textContent='Varmuuskopio jaettu.';return}catch(err){if(err.name==='AbortError'){$('#copyMsg').textContent='';return}}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();
+    $('#copyMsg').textContent='Varmuuskopio tallennettu: '+file.name;
+  }catch(err){$('#copyMsg').textContent='Varmuuskopiointi epäonnistui: '+(err&&err.message||'virhe')}
+});
+$('#impIn').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());if(data.app!=='faultlog'||!Array.isArray(data.entries))throw new Error('tiedosto ei ole vikalokin varmuuskopio');
+    let n=0;
+    for(const [id,durl] of Object.entries(data.photos||{})){if(urls.has(id))continue;const b=await (await fetch(durl)).blob();await tx('photos','readwrite',s=>s.put(b,id));urls.set(id,URL.createObjectURL(b))}
+    for(const e of data.entries){if(e&&typeof e.id==='string'){const cur=entries.find(x=>x.id===e.id);if(!cur||(e.updated||0)>(cur.updated||0)){await tx('faults','readwrite',s=>s.put(e));n++}}}
+    await loadAll();$('#copyMsg').textContent=`Tuotiin ${n} merkintä${n===1?'':'ä'}.`;
+  }catch(err){$('#copyMsg').textContent='Tuonti epäonnistui: '+(err&&err.message||'virhe')}
+});
+(async()=>{
+  render();
+  try{idb=await openDB();await loadAll();$('#status').textContent='';if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
+  catch(err){$('#status').textContent='Tallennustila ei ole käytettävissä tässä selaimessa ('+(err&&err.name||'virhe')+'). Yksityinen selaus estää sen.';$('#newBtn').disabled=true}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>

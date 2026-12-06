@@ -86,11 +86,13 @@ header h1 small{display:block;font-family:Barlow;font-size:14px;font-weight:500;
 <style>
 footer{border-top:1px solid var(--edge);margin-top:10px}
 footer .wrap{padding-block:18px 40px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
-.sheet{position:fixed;inset:0;background:rgba(10,12,14,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;background:rgba(10,12,14,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .sheet.on{display:flex}
-.panel{background:var(--bg);width:min(760px,100%);max-height:94vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px max(4vw,16px) 28px}
+.panel{background:var(--bg);width:min(760px,100%);max-height:94vh;max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:18px 18px 0 0;padding:0 max(4vw,16px) calc(28px + env(safe-area-inset-bottom))}
+@media(max-width:799px){.panel{height:100%;max-height:none;border-radius:0}}
+html,body{overscroll-behavior-y:none}html.lock,html.lock body{overflow:hidden;touch-action:none}html.lock .panel{touch-action:pan-y}
 @media(min-width:800px){.sheet{align-items:center}.panel{border-radius:18px}}
-.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;position:sticky;top:-20px;background:var(--bg);padding:8px 0;z-index:1}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;position:sticky;top:0;background:var(--bg);padding:max(14px,env(safe-area-inset-top)) 0 10px;z-index:1;border-bottom:1px solid var(--edge)}
 .ph h2{font-size:30px}
 .ph .row{flex-wrap:nowrap;flex:none}
 @media(max-width:520px){.ph h2{font-size:24px}.ph .row button{padding:0 12px}}
@@ -183,7 +185,7 @@ textarea{min-height:84px;resize:vertical}
  <div class="panel" id="detail"></div>
 </div>
 <style>
-.intro h2{font-size:30px;margin-bottom:12px}
+.intro{padding-top:max(24px,env(safe-area-inset-top))}.intro h2{font-size:30px;margin-bottom:12px}
 .intro ul{margin:0 0 14px;padding-left:20px}.intro li{margin-bottom:8px}
 .intro .warn{border-left:3px solid var(--cu);background:var(--plate);padding:10px 12px;border-radius:0 8px 8px 0;margin-bottom:16px}
 </style>
@@ -295,6 +297,7 @@ function openForm(e){
 function impToggle(){$('#impNoteWrap').style.display=$('#form').elements.importer.checked?'':'none'}
 function drawPhotos(){
   const can=true;
+  setTimeout(saveDraft);
   $('#photoBox').innerHTML=photos.map((p,i)=>`<div class="ph-item"><img src="${purl(p.id)}" alt=""><select data-lbl="${i}" aria-label="Kuvan tyyppi">${LABELS.map(l=>`<option${l===p.label?' selected':''}>${l}</option>`).join('')}</select><button type="button" data-rm="${i}">Poista</button></div>`).join('')
    +(can?`<label class="addph">+ Lisää kuva<input type="file" accept="image/*" multiple id="fileIn" hidden></label>`:'');
   $('#photoHint').textContent=can?'Kuvaa sisä- ja ulkoyksikön tyyppikilvet sekä muu hyödyllinen (näyttö, johdotus, rikkinäinen osa).':'Kuvia voi lisätä vain sivun omistaja kirjautuneena.';
@@ -331,14 +334,37 @@ async function save(ev){
   try{
     await putEntry({...data,id:editing?editing.id:uid()});
     if(editing)for(const old of editing.photos||[])if(!photos.some(p=>p.id===old.id))assets.delete(old.id).catch(()=>{});
-    newUploads=[];editing=null;$('#formSheet').classList.remove('on');
+    newUploads=[];editing=null;clearDraft();$('#formSheet').classList.remove('on');
   }catch(err){$('#formMsg').textContent='Tallennus epäonnistui — puhelimen tallennustila voi olla täynnä. ('+(err&&err.name||'virhe')+')'}
   $('#saveBtn').disabled=false;
 }
 function cancelForm(){
   if(assets)for(const id of newUploads)assets.delete(id).catch(()=>{});
-  newUploads=[];$('#formSheet').classList.remove('on');
+  newUploads=[];clearDraft();$('#formSheet').classList.remove('on');
 }
+
+/* ---------- keep an unfinished entry if the page reloads ---------- */
+const DK='vikaloki-draft';let restored=false;
+function saveDraft(){
+  if(!$('#formSheet').classList.contains('on'))return;
+  const d={id:editing?editing.id:null,v:{},photos,newUploads};
+  for(const el of $('#form').elements)if(el.name)d.v[el.name]=el.type==='checkbox'?el.checked:el.value;
+  try{localStorage.setItem(DK,JSON.stringify(d))}catch{}
+}
+function clearDraft(){try{localStorage.removeItem(DK)}catch{}}
+function restoreDraft(){
+  if(restored)return;restored=true;
+  let d=null;try{d=JSON.parse(localStorage.getItem(DK)||'null')}catch{}
+  if(!d||!d.v)return;
+  openForm(d.id?entries.find(x=>x.id===d.id):undefined);
+  const f=$('#form');
+  for(const[k,v]of Object.entries(d.v)){const el=f.elements[k];if(!el)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v}
+  photos=Array.isArray(d.photos)?d.photos:[];newUploads=Array.isArray(d.newUploads)?d.newUploads:[];
+  drawPhotos();impToggle();$('#formMsg').textContent='Keskeneräinen merkintä palautettu.';saveDraft();
+}
+new MutationObserver(()=>document.documentElement.classList.toggle('lock',!!document.querySelector('.sheet.on'))).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
+$('#form').addEventListener('input',saveDraft);
+$('#form').addEventListener('change',saveDraft);
 
 /* ---------- events ---------- */
 $('#q').addEventListener('input',render);
@@ -417,7 +443,7 @@ $('#impIn').addEventListener('change',async ev=>{
 }
 (async()=>{
   render();
-  try{idb=await openDB();await loadAll();$('#status').textContent='';if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
+  try{idb=await openDB();await loadAll();restoreDraft();$('#status').textContent='';if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
   catch(err){$('#status').textContent='Tallennustila ei ole käytettävissä tässä selaimessa ('+(err&&err.name||'virhe')+'). Yksityinen selaus estää sen.';$('#newBtn').disabled=true}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

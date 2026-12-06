@@ -114,6 +114,7 @@ textarea{min-height:84px;resize:vertical}
 .chk{display:flex!important;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink)}
 .chk input{width:22px!important;height:22px;min-height:0!important;margin:0!important;accent-color:var(--cu)}
 .imp{display:inline-block;font-size:12px;font-weight:600;color:var(--cu);border:1px solid var(--cu);border-radius:99px;padding:1px 8px}
+.fillnote{margin-bottom:18px}
 .kw{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--cu);background:var(--plate);border-radius:0 8px 8px 0;font-size:14px;color:var(--ink)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .d-sec{margin:0 0 16px}.d-sec h3{font-size:18px;color:var(--cu);margin-bottom:2px}
@@ -143,6 +144,7 @@ textarea{min-height:84px;resize:vertical}
  <form class="panel" id="form" novalidate>
   <div class="ph"><h2 id="formTitle">Uusi merkintä</h2><div class="row"><button type="button" id="cancelBtn">Peruuta</button><button class="pri" type="submit" id="saveBtn">Tallenna</button></div></div>
 
+  <p class="kw fillnote">Täytä vain olennaiset kentät – kaikkia ei tarvitse täyttää.</p>
   <fieldset><legend>Kuvat · tyyppikilvet</legend>
    <div class="photos" id="photoBox"></div>
    <p class="hint" id="photoHint">Kuvaa sisä- ja ulkoyksikön tyyppikilvet sekä muu hyödyllinen (näyttö, johdotus, rikkinäinen osa).</p>
@@ -153,6 +155,8 @@ textarea{min-height:84px;resize:vertical}
    <label>Sarjan nimi (valinnainen)<input name="series" list="seriesList" placeholder="Polar, Premium+…"></label>
    <label>Sisäyksikön malli<input name="modelIn" autocapitalize="characters" placeholder="RAS-25PKVPG-ND"></label>
    <label>Ulkoyksikön malli<input name="modelOut" autocapitalize="characters"></label>
+   <label>Sisäyksikön asennuspäivä<input name="installIn" placeholder="pv.kk.vvvv tai vuosi"></label>
+   <label>Ulkoyksikön asennuspäivä<input name="installOut" placeholder="pv.kk.vvvv tai vuosi"></label>
    <label>Sarjanumero(t)<input name="serial" autocapitalize="characters"></label>
    <label>Kylmäaine / täytösmäärä<input name="refrigerant" placeholder="R32 1.1 kg"></label>
    <label>Tyyppi<select name="unitType"><option value="">—</option><option>Ilmalämpöpumppu</option><option>Ilma-vesilämpöpumppu</option><option>Maalämpöpumppu</option><option>Poistoilmalämpöpumppu</option><option>Ilmanvaihtokone (LTO)</option><option>Split-ilmastointilaite</option><option>Muu</option></select></label>
@@ -290,7 +294,7 @@ function openDetail(id){
    <div class="ph"><h2 id="dTitle">${esc([e.brand||'Laite',e.series].filter(Boolean).join(' '))}</h2><div class="row"><button data-edit="${esc(e.id)}">Muokkaa</button><button data-close>Sulje</button></div></div>
    ${(e.codes||[]).length?`<div class="codes" style="margin-bottom:14px">${e.codes.map(c=>`<span class="code">${esc(c)}</span>`).join('')}</div>`:''}
    ${(e.photos||[]).length?`<div class="gallery">${e.photos.map(p=>`<figure><img src="${purl(p.id)}" alt="${esc(p.label)}" data-zoom><figcaption>${esc(p.label)}</figcaption></figure>`).join('')}</div>`:''}
-   <div class="specs">${spec('Sisäyksikkö',e.modelIn)}${spec('Ulkoyksikkö',e.modelOut)}${spec('Sarjanumero',e.serial)}${spec('Tyyppi',e.unitType)}${spec('Kylmäaine',e.refrigerant)}${spec('Päivämäärä',fmtDate(e.date))}</div>
+   <div class="specs">${spec('Sisäyksikkö',e.modelIn)}${spec('Ulkoyksikkö',e.modelOut)}${spec('Sisäyksikkö asennettu',e.installIn)}${spec('Ulkoyksikkö asennettu',e.installOut)}${spec('Sarjanumero',e.serial)}${spec('Tyyppi',e.unitType)}${spec('Kylmäaine',e.refrigerant)}${spec('Päivämäärä',fmtDate(e.date))}</div>
    ${sec('Oireet / kuvaus',e.symptoms)}${sec('Mittaukset',e.measure)}${sec('Vian syy',e.cause)}${sec('Korjaus / mikä auttoi',e.fix)}${sec('Käytetyt osat',e.parts)}${e.importer?sec('Maahantuoja konsultoitu',e.importerNote||'Kyllä'):''}${sec('Lisätiedot',e.notes)}
    ${sim.length?`<div class="d-sec sim"><h3>Sama koodi tai sama laite</h3>${sim.map(x=>`<button data-open="${esc(x.id)}">${esc((x.codes||[]).join(', ')||'—')} · ${esc(x.brand||'')} ${esc(x.modelIn||x.modelOut||'')} · ${esc(fmtDate(x.date))}<br><small>${esc(cut(x.fix||x.cause||x.symptoms||'',90))}</small></button>`).join('')}</div>`:''}
    <div id="delZone"><button data-del="${esc(e.id)}" style="color:var(--open)">Poista merkintä</button></div>`;
@@ -304,7 +308,7 @@ function openForm(e){
   const f=$('#form');f.reset();
   $('#formTitle').textContent=e?'Muokkaa merkintää':'Uusi merkintä';$('#formMsg').textContent='';
   const v=e||{date:today()};
-  for(const k of['brand','unitType','modelIn','modelOut','serial','refrigerant','symptoms','cause','fix','parts','date','notes','series','measure'])f.elements[k].value=v[k]||'';
+  for(const k of['brand','unitType','modelIn','modelOut','serial','refrigerant','symptoms','cause','fix','parts','date','notes','series','measure','installIn','installOut'])f.elements[k].value=v[k]||'';
   f.elements.codes.value=(v.codes||[]).join(', ');
   f.elements.importer.checked=!!v.importer;f.elements.importerNote.value=v.importerNote||'';impToggle();
   drawPhotos();closeDetail();$('#formSheet').classList.add('on');f.scrollTop=0;
@@ -342,7 +346,7 @@ async function save(ev){
   const f=$('#form'),g=k=>f.elements[k].value.trim();
   const data={brand:g('brand'),unitType:g('unitType'),modelIn:g('modelIn').toUpperCase(),modelOut:g('modelOut').toUpperCase(),serial:g('serial'),refrigerant:g('refrigerant'),
     codes:[...new Set(g('codes').split(/[,;]+/).map(s=>s.trim().toUpperCase()).filter(Boolean))],
-    symptoms:g('symptoms'),cause:g('cause'),fix:g('fix'),parts:g('parts'),date:g('date')||today(),series:g('series'),measure:g('measure'),importer:f.elements.importer.checked,importerNote:f.elements.importer.checked?g('importerNote'):'',notes:g('notes'),
+    symptoms:g('symptoms'),cause:g('cause'),fix:g('fix'),parts:g('parts'),date:g('date')||today(),series:g('series'),measure:g('measure'),installIn:g('installIn'),installOut:g('installOut'),importer:f.elements.importer.checked,importerNote:f.elements.importer.checked?g('importerNote'):'',notes:g('notes'),
     photos:photos.map(p=>({id:p.id,label:p.label})),created:editing?editing.created:Date.now(),updated:Date.now()};
   if(!data.codes.length&&!data.symptoms&&!data.modelIn&&!data.modelOut&&!data.cause){$('#formMsg').textContent='Lisää ainakin vikakoodi, oire, malli tai syy.';return}
   $('#saveBtn').disabled=true;$('#formMsg').textContent='Tallennetaan…';

@@ -187,6 +187,9 @@ textarea{min-height:84px;resize:vertical}
 <style>
 .intro{padding-top:max(24px,env(safe-area-inset-top))}.intro h2{font-size:30px;margin-bottom:12px}
 .intro ul{margin:0 0 14px;padding-left:20px}.intro li{margin-bottom:8px}
+.howto{margin:0 0 16px;border:1px solid var(--edge);border-radius:10px;padding:0 14px}
+.howto summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--cu)}
+.howto h3{font-size:18px;margin:10px 0 4px}.howto ol{margin:0 0 8px;padding-left:20px}.howto li{margin-bottom:4px}.howto p{font-size:14px;color:var(--mute);margin:8px 0 12px}
 .intro .warn{border-left:3px solid var(--cu);background:var(--plate);padding:10px 12px;border-radius:0 8px 8px 0;margin-bottom:16px}
 </style>
 <div class="sheet" id="introSheet" role="dialog" aria-modal="true" aria-labelledby="introTitle">
@@ -198,6 +201,18 @@ textarea{min-height:84px;resize:vertical}
    <li>Mitään tietoja ei tallenneta palvelimelle.</li>
    <li>Lataa sovellus puhelimeen tai kannettavaan – kaikki tiedot pysyvät siinä laitteessa.</li>
   </ul>
+  <details class="howto" id="howto">
+   <summary>Näin lisäät sovelluksen kotinäytölle</summary>
+   <h3>iPhone (Safari)</h3>
+   <ol><li>Avaa tämä sivu Safarissa.</li><li>Napauta alareunan <b>Jaa</b>-kuvaketta (neliö ja nuoli ylöspäin).</li><li>Valitse <b>Lisää Koti-valikkoon</b> ja napauta <b>Lisää</b>.</li></ol>
+   <h3>iPhone (Chrome)</h3>
+   <ol><li>Napauta osoiterivin oikeassa reunassa olevaa <b>Jaa</b>-kuvaketta.</li><li>Valitse <b>Lisää Koti-valikkoon</b>.</li></ol>
+   <p>Jos vaihtoehtoa ei löydy, avaa sivu Safarissa.</p>
+   <h3>Android (Chrome)</h3>
+   <ol><li>Napauta oikean yläkulman <b>⋮</b>-valikkoa.</li><li>Vieritä alas ja valitse <b>Lisää aloitusnäytölle</b> tai <b>Asenna sovellus</b>.</li><li>Vahvista napauttamalla <b>Asenna</b> tai <b>Lisää</b>.</li></ol>
+   <p>Jos linkki aukesi toisen sovelluksen sisällä (esim. GitHub tai sähköposti), valitse ensin <b>Avaa Chromessa</b> tai <b>Avaa Safarissa</b>.</p>
+   <p>Avaa Vikaloki jatkossa aina kotinäytön kuvakkeesta. Kotinäytön sovelluksella on omat tietonsa, erillään selaimesta.</p>
+  </details>
   <p class="warn"><b>Varmuuskopioi tiedot säännöllisesti</b> (Vie varmuuskopio sivun alalaidassa), muuten kaikki tiedot voivat kadota.</p>
   <button class="pri" id="introOk" style="width:100%">Selvä</button>
  </div>
@@ -436,6 +451,7 @@ $('#impIn').addEventListener('change',async ev=>{
 });
 {
   const show=()=>$('#introSheet').classList.add('on');
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('#howto').hidden=true;
   let seen=false;try{seen=localStorage.getItem('vikaloki-intro')==='1'}catch{}
   if(!seen)show();
   $('#aboutBtn').addEventListener('click',show);

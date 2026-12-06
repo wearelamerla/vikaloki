@@ -92,6 +92,8 @@ footer .wrap{padding-block:18px 40px;display:flex;gap:12px;align-items:center;fl
 @media(min-width:800px){.sheet{align-items:center}.panel{border-radius:18px}}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;position:sticky;top:-20px;background:var(--bg);padding:8px 0;z-index:1}
 .ph h2{font-size:30px}
+.ph .row{flex-wrap:nowrap;flex:none}
+@media(max-width:520px){.ph h2{font-size:24px}.ph .row button{padding:0 12px}}
 fieldset{border:0;padding:0;margin:0 0 20px}
 legend{font-family:"Barlow Condensed";font-weight:600;font-size:20px;color:var(--cu);margin-bottom:8px;padding:0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -107,6 +109,9 @@ textarea{min-height:84px;resize:vertical}
 .ph-item button{min-height:32px;font-size:13px;width:100%;margin-top:4px;padding:0}
 .addph{display:inline-flex;align-items:center;justify-content:center;min-height:120px;width:120px;border:2px dashed var(--edge);border-radius:10px;font-weight:600;cursor:pointer;text-align:center;padding:8px;color:var(--mute)}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.chk{display:flex!important;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink)}
+.chk input{width:22px!important;height:22px;min-height:0!important;margin:0!important;accent-color:var(--cu)}
+.imp{display:inline-block;font-size:12px;font-weight:600;color:var(--cu);border:1px solid var(--cu);border-radius:99px;padding:1px 8px}
 .kw{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--cu);background:var(--plate);border-radius:0 8px 8px 0;font-size:14px;color:var(--ink)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .d-sec{margin:0 0 16px}.d-sec h3{font-size:18px;color:var(--cu);margin-bottom:2px}
@@ -127,6 +132,7 @@ textarea{min-height:84px;resize:vertical}
   <span id="count">0 merkintää</span>
   <button id="expBtn">Vie varmuuskopio</button>
   <label class="chip" style="display:inline-flex;align-items:center;border:1px solid var(--edge);background:var(--plate);font-weight:600;color:var(--ink);cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px">Tuo varmuuskopio<input type="file" id="impIn" accept=".json,application/json" hidden></label>
+  <button id="aboutBtn">Tietoa sovelluksesta</button>
   <span id="copyMsg" aria-live="polite" style="flex-basis:100%"></span>
   <span style="flex-basis:100%">Kaikki tallentuu vain tähän laitteeseen. Vie varmuuskopio aina välillä (kuvat mukana) ja säilytä se Tiedostoissa, iCloudissa tai Drivessa.</span>
 </div></footer>
@@ -160,6 +166,8 @@ textarea{min-height:84px;resize:vertical}
    <label class="full">Vian syy<textarea name="cause"></textarea></label>
    <label class="full">Korjaus / mikä auttoi<textarea name="fix"></textarea></label>
    <label class="full">Käytetyt osat / osanumerot<input name="parts"></label>
+   <label class="full chk"><input type="checkbox" name="importer"> Maahantuoja konsultoitu</label>
+   <label class="full" id="impNoteWrap">Maahantuojan kommentti<textarea name="importerNote" placeholder="Maahantuojan lisätiedot – tai jos he olivat eri mieltä, mitä he sanoivat"></textarea></label>
   </div></fieldset>
 
   <fieldset><legend>Muut</legend><div class="grid">
@@ -173,6 +181,24 @@ textarea{min-height:84px;resize:vertical}
 
 <div class="sheet" id="detailSheet" role="dialog" aria-modal="true" aria-labelledby="dTitle">
  <div class="panel" id="detail"></div>
+</div>
+<style>
+.intro h2{font-size:30px;margin-bottom:12px}
+.intro ul{margin:0 0 14px;padding-left:20px}.intro li{margin-bottom:8px}
+.intro .warn{border-left:3px solid var(--cu);background:var(--plate);padding:10px 12px;border-radius:0 8px 8px 0;margin-bottom:16px}
+</style>
+<div class="sheet" id="introSheet" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+ <div class="panel intro">
+  <h2 id="introTitle">Tervetuloa Vikalokiin</h2>
+  <p><b>Tämä sovellus on tehty henkilökohtaiseen käyttöön.</b></p>
+  <ul>
+   <li>Sovellus ei tallenna asiakastietoja.</li>
+   <li>Mitään tietoja ei tallenneta palvelimelle.</li>
+   <li>Lataa sovellus puhelimeen tai kannettavaan – kaikki tiedot pysyvät siinä laitteessa.</li>
+  </ul>
+  <p class="warn"><b>Varmuuskopioi tiedot säännöllisesti</b> (Vie varmuuskopio sivun alalaidassa), muuten kaikki tiedot voivat kadota.</p>
+  <button class="pri" id="introOk" style="width:100%">Selvä</button>
+ </div>
 </div>
 <div class="zoom" id="zoom"><img alt=""><button id="zoomClose">Sulje</button></div>
 
@@ -192,7 +218,7 @@ let curId=null,entries=[],filter='all',editing=null,photos=[],newUploads=[],blob
 /* ---------- search ---------- */
 function score(e,tokens){
   let s=0;const codes=(e.codes||[]).map(norm),models=norm([e.modelIn,e.modelOut,e.serial].join(' '));
-  const text=norm([e.brand,e.unitType,e.symptoms,e.cause,e.fix,e.parts,e.notes,e.series,e.measure,e.refrigerant].join(' '));
+  const text=norm([e.brand,e.unitType,e.symptoms,e.cause,e.fix,e.parts,e.notes,e.series,e.measure,e.refrigerant,e.importer?'maahantuoja konsultoitu':'',e.importerNote].join(' '));
   for(const t of tokens){
     if(codes.includes(t))s+=100;
     else if(codes.some(c=>c.includes(t)))s+=50;
@@ -229,7 +255,7 @@ function render(){
       <div class="unit">${esc([e.brand||'Tuntematon merkki',e.series].filter(Boolean).join(' '))} ${model?`<span>${esc(model)}</span>`:''}</div>
       ${e.symptoms?`<div class="line">${esc(cut(e.symptoms,110))}</div>`:''}
       ${e.fix?`<div class="line"><b>Korjaus:</b> ${esc(cut(e.fix,120))}</div>`:e.cause?`<div class="line"><b>Syy:</b> ${esc(cut(e.cause,120))}</div>`:''}
-      <div class="meta"><span>${esc(fmtDate(e.date))}</span></div></div>
+      <div class="meta"><span>${esc(fmtDate(e.date))}</span>${e.importer?'<span class="imp">Maahantuoja konsultoitu</span>':''}</div></div>
       ${th?`<img class="thumb" src="${th}" alt="" loading="lazy">`:''}
     </button>`}).join('');
 }
@@ -248,7 +274,7 @@ function openDetail(id){
    ${(e.codes||[]).length?`<div class="codes" style="margin-bottom:14px">${e.codes.map(c=>`<span class="code">${esc(c)}</span>`).join('')}</div>`:''}
    ${(e.photos||[]).length?`<div class="gallery">${e.photos.map(p=>`<figure><img src="${purl(p.id)}" alt="${esc(p.label)}" data-zoom><figcaption>${esc(p.label)}</figcaption></figure>`).join('')}</div>`:''}
    <div class="specs">${spec('Sisäyksikkö',e.modelIn)}${spec('Ulkoyksikkö',e.modelOut)}${spec('Sarjanumero',e.serial)}${spec('Tyyppi',e.unitType)}${spec('Kylmäaine',e.refrigerant)}${spec('Päivämäärä',fmtDate(e.date))}</div>
-   ${sec('Oireet / kuvaus',e.symptoms)}${sec('Mittaukset',e.measure)}${sec('Vian syy',e.cause)}${sec('Korjaus / mikä auttoi',e.fix)}${sec('Käytetyt osat',e.parts)}${sec('Lisätiedot',e.notes)}
+   ${sec('Oireet / kuvaus',e.symptoms)}${sec('Mittaukset',e.measure)}${sec('Vian syy',e.cause)}${sec('Korjaus / mikä auttoi',e.fix)}${sec('Käytetyt osat',e.parts)}${e.importer?sec('Maahantuoja konsultoitu',e.importerNote||'Kyllä'):''}${sec('Lisätiedot',e.notes)}
    ${sim.length?`<div class="d-sec sim"><h3>Sama koodi tai sama laite</h3>${sim.map(x=>`<button data-open="${esc(x.id)}">${esc((x.codes||[]).join(', ')||'—')} · ${esc(x.brand||'')} ${esc(x.modelIn||x.modelOut||'')} · ${esc(fmtDate(x.date))}<br><small>${esc(cut(x.fix||x.cause||x.symptoms||'',90))}</small></button>`).join('')}</div>`:''}
    <div id="delZone"><button data-del="${esc(e.id)}" style="color:var(--open)">Poista merkintä</button></div>`;
   $('#detailSheet').classList.add('on');$('#detail').scrollTop=0;
@@ -263,8 +289,10 @@ function openForm(e){
   const v=e||{date:today()};
   for(const k of['brand','unitType','modelIn','modelOut','serial','refrigerant','symptoms','cause','fix','parts','date','notes','series','measure'])f.elements[k].value=v[k]||'';
   f.elements.codes.value=(v.codes||[]).join(', ');
+  f.elements.importer.checked=!!v.importer;f.elements.importerNote.value=v.importerNote||'';impToggle();
   drawPhotos();closeDetail();$('#formSheet').classList.add('on');f.scrollTop=0;
 }
+function impToggle(){$('#impNoteWrap').style.display=$('#form').elements.importer.checked?'':'none'}
 function drawPhotos(){
   const can=true;
   $('#photoBox').innerHTML=photos.map((p,i)=>`<div class="ph-item"><img src="${purl(p.id)}" alt=""><select data-lbl="${i}" aria-label="Kuvan tyyppi">${LABELS.map(l=>`<option${l===p.label?' selected':''}>${l}</option>`).join('')}</select><button type="button" data-rm="${i}">Poista</button></div>`).join('')
@@ -296,7 +324,7 @@ async function save(ev){
   const f=$('#form'),g=k=>f.elements[k].value.trim();
   const data={brand:g('brand'),unitType:g('unitType'),modelIn:g('modelIn').toUpperCase(),modelOut:g('modelOut').toUpperCase(),serial:g('serial'),refrigerant:g('refrigerant'),
     codes:[...new Set(g('codes').split(/[,;]+/).map(s=>s.trim().toUpperCase()).filter(Boolean))],
-    symptoms:g('symptoms'),cause:g('cause'),fix:g('fix'),parts:g('parts'),date:g('date')||today(),series:g('series'),measure:g('measure'),notes:g('notes'),
+    symptoms:g('symptoms'),cause:g('cause'),fix:g('fix'),parts:g('parts'),date:g('date')||today(),series:g('series'),measure:g('measure'),importer:f.elements.importer.checked,importerNote:f.elements.importer.checked?g('importerNote'):'',notes:g('notes'),
     photos:photos.map(p=>({id:p.id,label:p.label})),created:editing?editing.created:Date.now(),updated:Date.now()};
   if(!data.codes.length&&!data.symptoms&&!data.modelIn&&!data.modelOut&&!data.cause){$('#formMsg').textContent='Lisää ainakin vikakoodi, oire, malli tai syy.';return}
   $('#saveBtn').disabled=true;$('#formMsg').textContent='Tallennetaan…';
@@ -332,6 +360,7 @@ $('#detailSheet').addEventListener('click',ev=>{if(ev.target.id==='detailSheet')
 $('#zoom').addEventListener('click',()=>$('#zoom').classList.remove('on'));
 $('#cancelBtn').addEventListener('click',cancelForm);
 $('#form').addEventListener('submit',save);
+$('#form').elements.importer.addEventListener('change',impToggle);
 $('#photoBox').addEventListener('change',ev=>{
   if(ev.target.id==='fileIn'){addFiles([...ev.target.files]);ev.target.value=''}
   else if(ev.target.dataset.lbl!=null)photos[+ev.target.dataset.lbl].label=ev.target.value;
@@ -379,6 +408,13 @@ $('#impIn').addEventListener('change',async ev=>{
     await loadAll();$('#copyMsg').textContent=`Tuotiin ${n} merkintä${n===1?'':'ä'}.`;
   }catch(err){$('#copyMsg').textContent='Tuonti epäonnistui: '+(err&&err.message||'virhe')}
 });
+{
+  const show=()=>$('#introSheet').classList.add('on');
+  let seen=false;try{seen=localStorage.getItem('vikaloki-intro')==='1'}catch{}
+  if(!seen)show();
+  $('#aboutBtn').addEventListener('click',show);
+  $('#introOk').addEventListener('click',()=>{$('#introSheet').classList.remove('on');try{localStorage.setItem('vikaloki-intro','1')}catch{}});
+}
 (async()=>{
   render();
   try{idb=await openDB();await loadAll();$('#status').textContent='';if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
